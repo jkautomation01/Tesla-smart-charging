@@ -1,0 +1,65 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Lease Kilometer Tracker",
+        "description": "Houd je rijgedrag bij ten opzichte van het kilometerbudget van je leasecontract.",
+        "data": {
+          "name": "Naam",
+          "odometer_entity": "Kilometerteller sensor",
+          "start_date": "Startdatum lease",
+          "end_date": "Einddatum lease",
+          "start_odometer_km": "Kilometerstand bij start lease (km)",
+          "total_allowed_km": "Totaal toegestane km voor de gehele looptijd",
+          "cost_per_km_over": "Kosten per km boven budget (EUR, optioneel)"
+        }
+      }
+    },
+    "error": {
+      "end_before_start": "De einddatum moet na de startdatum liggen.",
+      "invalid_date": "Ongeldige datum.",
+      "must_be_positive": "Moet groter zijn dan 0.",
+      "entity_not_found": "Die entiteit is niet gevonden."
+    },
+    "abort": {
+      "already_configured": "Deze lease is al geconfigureerd."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Leasevoorwaarden bijwerken",
+        "data": {
+          "odometer_entity": "Kilometerteller sensor",
+          "start_date": "Startdatum lease",
+          "end_date": "Einddatum lease",
+          "start_odometer_km": "Kilometerstand bij start lease (km)",
+          "total_allowed_km": "Totaal toegestane km voor de gehele looptijd",
+          "cost_per_km_over": "Kosten per km boven budget (EUR, optioneel)"
+        }
+      }
+    },
+    "error": {
+      "end_before_start": "De einddatum moet na de startdatum liggen.",
+      "invalid_date": "Ongeldige datum.",
+      "must_be_positive": "Moet groter zijn dan 0.",
+      "entity_not_found": "Die entiteit is niet gevonden."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "km_driven": { "name": "Gereden km" },
+      "km_remaining": { "name": "Resterende km" },
+      "days_remaining": { "name": "Resterende dagen" },
+      "pace_km_per_day": { "name": "Gemiddeld km per dag" },
+      "allowed_km_per_day_remaining": { "name": "Toegestaan km per dag" },
+      "projected_total_km": { "name": "Verwachte totaal km bij einde lease" },
+      "projected_over_under_km": { "name": "Verwacht over/onder km" },
+      "usage_percent": { "name": "Budget gebruikt" },
+      "projected_extra_cost": { "name": "Verwachte meerkosten" }
+    },
+    "binary_sensor": {
+      "over_budget_pace": { "name": "Boven budget tempo" }
+    }
+  }
+}
