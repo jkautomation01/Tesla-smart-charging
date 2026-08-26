@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfLength
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import DistanceConverter
@@ -22,6 +23,8 @@ from .const import (
     CONF_TOTAL_ALLOWED_KM,
     DEFAULT_COST_PER_KM_OVER,
     DOMAIN,
+    HISTORY_STORAGE_VERSION,
+    RECENT_PACE_WINDOW_DAYS,
     UPDATE_INTERVAL_MINUTES,
 )
 
@@ -40,6 +43,11 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.entry = entry
         self._apply_config(entry)
+        self._store: Store = Store(
+            hass, HISTORY_STORAGE_VERSION, f"{DOMAIN}_{entry.entry_id}_history"
+        )
+        self._history: list[tuple[datetime, float]] = []
+        self._history_loaded = False
 
     def _apply_config(self, entry: ConfigEntry) -> None:
         conf = {**entry.data, **entry.options}
@@ -52,7 +60,48 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             conf.get(CONF_COST_PER_KM_OVER, DEFAULT_COST_PER_KM_OVER) or 0.0
         )
 
+    async def _async_load_history(self) -> None:
+        """Load persisted odometer samples once, so the rolling pace survives restarts/reloads."""
+        if self._history_loaded:
+            return
+        self._history_loaded = True
+        stored = await self._store.async_load()
+        if not stored:
+            return
+        for timestamp_str, km in stored:
+            parsed = dt_util.parse_datetime(timestamp_str)
+            if parsed is not None:
+                self._history.append((parsed, float(km)))
+
+    async def _async_record_sample(self, now: datetime, current_km: float) -> tuple[float, float]:
+        """Record the latest odometer sample and return (recent_km_driven, recent_span_days)."""
+        self._history.append((now, current_km))
+
+        cutoff = now - timedelta(days=RECENT_PACE_WINDOW_DAYS)
+        pruned: list[tuple[datetime, float]] = []
+        anchor: tuple[datetime, float] | None = None
+        for timestamp, km in self._history:
+            if timestamp < cutoff:
+                anchor = (timestamp, km)
+            else:
+                pruned.append((timestamp, km))
+        if anchor is not None:
+            pruned.insert(0, anchor)
+        self._history = pruned
+
+        await self._store.async_save(
+            [[timestamp.isoformat(), km] for timestamp, km in self._history]
+        )
+
+        oldest_timestamp, oldest_km = self._history[0]
+        span_days = min(
+            (now - oldest_timestamp).total_seconds() / 86400, RECENT_PACE_WINDOW_DAYS
+        )
+        return current_km - oldest_km, span_days
+
     async def _async_update_data(self) -> dict[str, Any]:
+        await self._async_load_history()
+
         state = self.hass.states.get(self.odometer_entity_id)
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE, ""):
             raise UpdateFailed(f"Odometer entity {self.odometer_entity_id} is unavailable")
@@ -81,6 +130,7 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             current_km = raw_value
 
         today = dt_util.now().date()
+        now = dt_util.utcnow()
 
         total_term_days = max((self.end_date - self.start_date).days, 1)
         days_elapsed = max(min((today - self.start_date).days, total_term_days), 0)
@@ -94,7 +144,15 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             km_remaining / days_remaining if days_remaining > 0 else 0.0
         )
 
-        projected_total_km = pace_km_per_day * total_term_days
+        recent_km_driven, recent_span_days = await self._async_record_sample(now, current_km)
+        recent_pace_km_per_day = (
+            recent_km_driven / recent_span_days if recent_span_days >= 1 else pace_km_per_day
+        )
+
+        # Project from what's actually been driven so far, forecasting only the remaining
+        # days at the recent pace -- rather than re-extrapolating the whole term at a single
+        # rate, which would let one unusual stretch skew the entire lease's projection.
+        projected_total_km = km_driven + recent_pace_km_per_day * days_remaining
         projected_over_under_km = projected_total_km - self.total_allowed_km
 
         usage_percent = (
@@ -110,6 +168,8 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "days_elapsed": days_elapsed,
             "total_term_days": total_term_days,
             "pace_km_per_day": round(pace_km_per_day, 2),
+            "recent_pace_km_per_day": round(recent_pace_km_per_day, 2),
+            "recent_pace_window_days": round(recent_span_days, 1),
             "allowed_km_per_day_remaining": round(allowed_km_per_day_remaining, 2),
             "projected_total_km": round(projected_total_km, 1),
             "projected_over_under_km": round(projected_over_under_km, 1),

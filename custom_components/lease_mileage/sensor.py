@@ -15,7 +15,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import LeaseMileageConfigEntry
-from .const import DOMAIN
+from .const import DOMAIN, RECENT_PACE_WINDOW_DAYS
 from .coordinator import LeaseMileageCoordinator
 
 SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
@@ -48,6 +48,13 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         native_unit_of_measurement="km/d",
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:speedometer",
+    ),
+    SensorEntityDescription(
+        key="recent_pace_km_per_day",
+        translation_key="recent_pace_km_per_day",
+        native_unit_of_measurement="km/d",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:trending-up",
     ),
     SensorEntityDescription(
         key="allowed_km_per_day_remaining",
@@ -128,14 +135,19 @@ class LeaseMileageSensor(CoordinatorEntity[LeaseMileageCoordinator], SensorEntit
 
     @property
     def extra_state_attributes(self) -> dict | None:
-        if self.entity_description.key != "km_driven":
-            return None
-        return {
-            "source_entity": self.coordinator.odometer_entity_id,
-            "lease_start": self.coordinator.start_date.isoformat(),
-            "lease_end": self.coordinator.end_date.isoformat(),
-            "start_odometer_km": self.coordinator.start_odometer_km,
-            "total_allowed_km": self.coordinator.total_allowed_km,
-            "days_elapsed": self.coordinator.data.get("days_elapsed"),
-            "total_term_days": self.coordinator.data.get("total_term_days"),
-        }
+        if self.entity_description.key == "km_driven":
+            return {
+                "source_entity": self.coordinator.odometer_entity_id,
+                "lease_start": self.coordinator.start_date.isoformat(),
+                "lease_end": self.coordinator.end_date.isoformat(),
+                "start_odometer_km": self.coordinator.start_odometer_km,
+                "total_allowed_km": self.coordinator.total_allowed_km,
+                "days_elapsed": self.coordinator.data.get("days_elapsed"),
+                "total_term_days": self.coordinator.data.get("total_term_days"),
+            }
+        if self.entity_description.key == "recent_pace_km_per_day":
+            return {
+                "window_days_configured": RECENT_PACE_WINDOW_DAYS,
+                "window_days_actual": self.coordinator.data.get("recent_pace_window_days"),
+            }
+        return None
