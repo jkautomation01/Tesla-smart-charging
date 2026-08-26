@@ -1,0 +1,66 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Lease Mileage Tracker",
+        "description": "Track your driving against a lease's kilometer allowance.",
+        "data": {
+          "name": "Name",
+          "odometer_entity": "Odometer sensor",
+          "start_date": "Lease start date",
+          "end_date": "Lease end date",
+          "start_odometer_km": "Odometer reading at lease start (km)",
+          "total_allowed_km": "Total allowed km for the full lease term",
+          "cost_per_km_over": "Cost per km over budget (EUR, optional)"
+        }
+      }
+    },
+    "error": {
+      "end_before_start": "The end date must be after the start date.",
+      "invalid_date": "Invalid date.",
+      "must_be_positive": "Must be greater than 0.",
+      "entity_not_found": "That entity could not be found."
+    },
+    "abort": {
+      "already_configured": "This lease is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Update lease terms",
+        "data": {
+          "odometer_entity": "Odometer sensor",
+          "start_date": "Lease start date",
+          "end_date": "Lease end date",
+          "start_odometer_km": "Odometer reading at lease start (km)",
+          "total_allowed_km": "Total allowed km for the full lease term",
+          "cost_per_km_over": "Cost per km over budget (EUR, optional)"
+        }
+      }
+    },
+    "error": {
+      "end_before_start": "The end date must be after the start date.",
+      "invalid_date": "Invalid date.",
+      "must_be_positive": "Must be greater than 0.",
+      "entity_not_found": "That entity could not be found."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "km_driven": { "name": "KM driven" },
+      "km_remaining": { "name": "KM remaining" },
+      "days_remaining": { "name": "Days remaining" },
+      "pace_km_per_day": { "name": "Average km per day (lifetime)" },
+      "recent_pace_km_per_day": { "name": "Average km per day (last 30 days)" },
+      "allowed_km_per_day_remaining": { "name": "Allowed km per day" },
+      "projected_total_km": { "name": "Projected total km at lease end" },
+      "projected_over_under_km": { "name": "Projected over/under km" },
+      "usage_percent": { "name": "Budget used" },
+      "projected_extra_cost": { "name": "Projected extra cost" }
+    },
+    "binary_sensor": {
+      "over_budget_pace": { "name": "Over budget pace" }
+    }
+  }
+}
