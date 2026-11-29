@@ -54,6 +54,7 @@
       "pace_km_per_day": { "name": "Average km per day (lifetime)" },
       "recent_pace_km_per_day": { "name": "Average km per day (last 30 days)" },
       "trend_pace_km_per_day": { "name": "Average km per day (recorder history trend)" },
+      "blended_pace_km_per_day": { "name": "Projection pace (blended)" },
       "allowed_km_per_day_remaining": { "name": "Allowed km per day" },
       "projected_total_km": { "name": "Projected total km at lease end" },
       "projected_over_under_km": { "name": "Projected over/under km" },

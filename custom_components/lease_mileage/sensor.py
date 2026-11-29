@@ -64,6 +64,13 @@ SENSOR_DESCRIPTIONS: tuple[SensorEntityDescription, ...] = (
         icon="mdi:chart-line",
     ),
     SensorEntityDescription(
+        key="blended_pace_km_per_day",
+        translation_key="blended_pace_km_per_day",
+        native_unit_of_measurement="km/d",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:scale-balance",
+    ),
+    SensorEntityDescription(
         key="allowed_km_per_day_remaining",
         translation_key="allowed_km_per_day_remaining",
         native_unit_of_measurement="km/d",
@@ -159,4 +166,11 @@ class LeaseMileageSensor(CoordinatorEntity[LeaseMileageCoordinator], SensorEntit
             }
         if self.entity_description.key == "trend_pace_km_per_day":
             return {"months": self.coordinator.data.get("trend_months")}
+        if self.entity_description.key == "blended_pace_km_per_day":
+            return {
+                "trend_weight": self.coordinator.data.get("trend_weight"),
+                "trend_months_available": self.coordinator.data.get("trend_months_available"),
+                "recent_pace_km_per_day": self.coordinator.data.get("recent_pace_km_per_day"),
+                "trend_pace_km_per_day": self.coordinator.data.get("trend_pace_km_per_day"),
+            }
         return None

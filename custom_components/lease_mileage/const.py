@@ -17,3 +17,10 @@ UPDATE_INTERVAL_MINUTES = 30
 
 RECENT_PACE_WINDOW_DAYS = 30
 HISTORY_STORAGE_VERSION = 1
+
+# How much weight the long-horizon recorder trend gets in the blended pace used for
+# projections, as a fraction of months of trend data available (capped at TREND_WEIGHT_MAX
+# once TREND_WEIGHT_RAMP_MONTHS of history exist). Capped below 1.0 so the trend -- a highly
+# aggregated, backward-looking number -- never outweighs the more responsive recent pace.
+TREND_WEIGHT_RAMP_MONTHS = 24
+TREND_WEIGHT_MAX = 0.5
