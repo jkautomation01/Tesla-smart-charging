@@ -144,21 +144,32 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
 
         rows = stats.get(self.odometer_entity_id, [])
-        months: list[dict[str, Any]] = []
-        total_change = 0.0
-        for row in rows:
-            change = row.get("change")
-            if change is None:
-                continue
-            months.append({"month": row["start"].strftime("%Y-%m"), "km_driven": round(change, 1)})
-            total_change += change
+        try:
+            months: list[dict[str, Any]] = []
+            total_change = 0.0
+            for row in rows:
+                change = row.get("change")
+                if change is None:
+                    continue
+                bucket_start = dt_util.utc_from_timestamp(row["start"])
+                months.append(
+                    {"month": bucket_start.strftime("%Y-%m"), "km_driven": round(change, 1)}
+                )
+                total_change += change
 
-        if not months:
-            self._trend_months = []
-            self._trend_pace_km_per_day = None
+            if not months:
+                self._trend_months = []
+                self._trend_pace_km_per_day = None
+                return
+
+            earliest_start = dt_util.utc_from_timestamp(rows[0]["start"])
+            span_days = max((now - earliest_start).total_seconds() / 86400, 1)
+        except Exception as err:  # noqa: BLE001 - don't let an unexpected row shape break setup
+            _LOGGER.warning(
+                "Could not process recorder statistics for %s: %s", self.odometer_entity_id, err
+            )
             return
 
-        span_days = max((now - rows[0]["start"]).total_seconds() / 86400, 1)
         self._trend_months = months
         self._trend_pace_km_per_day = round(total_change / span_days, 2)
 
