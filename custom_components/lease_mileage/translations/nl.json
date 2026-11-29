@@ -53,6 +53,7 @@
       "days_remaining": { "name": "Resterende dagen" },
       "pace_km_per_day": { "name": "Gemiddeld km per dag (hele looptijd)" },
       "recent_pace_km_per_day": { "name": "Gemiddeld km per dag (laatste 30 dagen)" },
+      "trend_pace_km_per_day": { "name": "Gemiddeld km per dag (trend uit geschiedenis)" },
       "allowed_km_per_day_remaining": { "name": "Toegestaan km per dag" },
       "projected_total_km": { "name": "Verwachte totaal km bij einde lease" },
       "projected_over_under_km": { "name": "Verwacht over/onder km" },

@@ -3,7 +3,8 @@
   "name": "Lease Mileage Tracker",
   "codeowners": [],
   "config_flow": true,
+  "dependencies": ["recorder"],
   "iot_class": "calculated",
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

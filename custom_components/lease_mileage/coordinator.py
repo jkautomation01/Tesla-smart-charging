@@ -6,6 +6,8 @@ import logging
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, STATE_UNAVAILABLE, STATE_UNKNOWN, UnitOfLength
 from homeassistant.core import HomeAssistant
@@ -48,6 +50,12 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._history: list[tuple[datetime, float]] = []
         self._history_loaded = False
+
+        # Monthly driving trend, read from the odometer sensor's own long-term recorder
+        # statistics. Refreshed at most once a day since it only changes slowly.
+        self._trend_last_computed: date | None = None
+        self._trend_months: list[dict[str, Any]] = []
+        self._trend_pace_km_per_day: float | None = None
 
     def _apply_config(self, entry: ConfigEntry) -> None:
         conf = {**entry.data, **entry.options}
@@ -99,6 +107,59 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         return current_km - oldest_km, span_days
 
+    async def _async_update_trend(self, now: datetime) -> None:
+        """Refresh the monthly driving trend from the recorder's long-term statistics.
+
+        This only changes once a month, so it's queried at most once a day rather
+        than on every coordinator update.
+        """
+        today = now.date()
+        if self._trend_last_computed == today:
+            return
+        self._trend_last_computed = today
+
+        try:
+            recorder_instance = get_instance(self.hass)
+        except (KeyError, RuntimeError) as err:
+            _LOGGER.warning("Recorder is not available for mileage trend data: %s", err)
+            return
+
+        try:
+            stats = await recorder_instance.async_add_executor_job(
+                statistics_during_period,
+                self.hass,
+                dt_util.utc_from_timestamp(0),
+                now,
+                {self.odometer_entity_id},
+                "month",
+                None,
+                {"change"},
+            )
+        except Exception as err:  # noqa: BLE001 - recorder may be busy/migrating
+            _LOGGER.warning(
+                "Could not read recorder statistics for %s: %s", self.odometer_entity_id, err
+            )
+            return
+
+        rows = stats.get(self.odometer_entity_id, [])
+        months: list[dict[str, Any]] = []
+        total_change = 0.0
+        for row in rows:
+            change = row.get("change")
+            if change is None:
+                continue
+            months.append({"month": row["start"].strftime("%Y-%m"), "km_driven": round(change, 1)})
+            total_change += change
+
+        if not months:
+            self._trend_months = []
+            self._trend_pace_km_per_day = None
+            return
+
+        span_days = max((now - rows[0]["start"]).total_seconds() / 86400, 1)
+        self._trend_months = months
+        self._trend_pace_km_per_day = round(total_change / span_days, 2)
+
     async def _async_update_data(self) -> dict[str, Any]:
         await self._async_load_history()
 
@@ -149,6 +210,8 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             recent_km_driven / recent_span_days if recent_span_days >= 1 else pace_km_per_day
         )
 
+        await self._async_update_trend(now)
+
         # Project from what's actually been driven so far, forecasting only the remaining
         # days at the recent pace -- rather than re-extrapolating the whole term at a single
         # rate, which would let one unusual stretch skew the entire lease's projection.
@@ -170,6 +233,8 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "pace_km_per_day": round(pace_km_per_day, 2),
             "recent_pace_km_per_day": round(recent_pace_km_per_day, 2),
             "recent_pace_window_days": round(recent_span_days, 1),
+            "trend_pace_km_per_day": self._trend_pace_km_per_day,
+            "trend_months": self._trend_months,
             "allowed_km_per_day_remaining": round(allowed_km_per_day_remaining, 2),
             "projected_total_km": round(projected_total_km, 1),
             "projected_over_under_km": round(projected_over_under_km, 1),
