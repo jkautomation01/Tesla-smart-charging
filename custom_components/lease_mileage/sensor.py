@@ -168,9 +168,8 @@ class LeaseMileageSensor(CoordinatorEntity[LeaseMileageCoordinator], SensorEntit
             return {"months": self.coordinator.data.get("trend_months")}
         if self.entity_description.key == "blended_pace_km_per_day":
             return {
-                "trend_weight": self.coordinator.data.get("trend_weight"),
-                "trend_months_available": self.coordinator.data.get("trend_months_available"),
                 "recent_pace_km_per_day": self.coordinator.data.get("recent_pace_km_per_day"),
+                "lifetime_pace_km_per_day": self.coordinator.data.get("pace_km_per_day"),
                 "trend_pace_km_per_day": self.coordinator.data.get("trend_pace_km_per_day"),
             }
         return None

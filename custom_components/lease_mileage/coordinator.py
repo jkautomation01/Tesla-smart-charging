@@ -27,8 +27,6 @@ from .const import (
     DOMAIN,
     HISTORY_STORAGE_VERSION,
     RECENT_PACE_WINDOW_DAYS,
-    TREND_WEIGHT_MAX,
-    TREND_WEIGHT_RAMP_MONTHS,
     UPDATE_INTERVAL_MINUTES,
 )
 
@@ -225,18 +223,14 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         await self._async_update_trend(now)
 
-        # Blend in the long-horizon recorder trend, with its weight ramping up as more
-        # months of trend history accumulate (capped so it never outweighs the more
-        # responsive recent pace -- see const.py). With no trend data yet, this is just
-        # the recent pace, unchanged from before.
-        trend_weight = 0.0
-        blended_pace_km_per_day = recent_pace_km_per_day
+        # Conservative pace: average between the mean of all available pace estimates
+        # (lifetime, recent, recorder trend) and the highest of them, so a quiet recent
+        # window never pulls the budget forecast below the historical average, without
+        # jumping straight to the single highest-ever rate as the baseline.
+        paces = [pace_km_per_day, recent_pace_km_per_day]
         if self._trend_pace_km_per_day is not None:
-            trend_weight = min(len(self._trend_months) / TREND_WEIGHT_RAMP_MONTHS, TREND_WEIGHT_MAX)
-            blended_pace_km_per_day = (
-                (1 - trend_weight) * recent_pace_km_per_day
-                + trend_weight * self._trend_pace_km_per_day
-            )
+            paces.append(self._trend_pace_km_per_day)
+        blended_pace_km_per_day = (sum(paces) / len(paces) + max(paces)) / 2
 
         # Project from what's actually been driven so far, forecasting only the remaining
         # days at the blended pace -- rather than re-extrapolating the whole term at a single
@@ -262,7 +256,6 @@ class LeaseMileageCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "trend_pace_km_per_day": self._trend_pace_km_per_day,
             "trend_months": self._trend_months,
             "blended_pace_km_per_day": round(blended_pace_km_per_day, 2),
-            "trend_weight": round(trend_weight, 2),
             "trend_months_available": len(self._trend_months),
             "allowed_km_per_day_remaining": round(allowed_km_per_day_remaining, 2),
             "projected_total_km": round(projected_total_km, 1),
